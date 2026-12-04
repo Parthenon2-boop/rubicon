@@ -101,7 +101,8 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_RELEASE_USER="rubicon"
           export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KULCS_JELSZO"
           # ellenőrzés (a titkot nem írja ki): a kulcsfájl ujjlenyomata, a jelszó hossza, és hogy a jelszó nyitja-e
-          echo "kulcs sha256: $(sha256sum "$RUNNER_TEMP/rubicon.p12" | cut -c1-16), jelszó hossza: ${#KULCS_JELSZO}"
+          echo "kulcs sha256: $(sha256sum "$RUNNER_TEMP/rubicon.p12" | cut -c1-16), jelszó hossza: ${#KULCS_JELSZO}, jelszó-ujjlenyomat: $(printf %s "$KULCS_JELSZO" | sha256sum | cut -c1-12)"
+          openssl pkcs12 -in "$RUNNER_TEMP/rubicon.p12" -info -noout -passin env:KULCS_JELSZO 2>&1 | head -2 || true
           keytool -list -keystore "$RUNNER_TEMP/rubicon.p12" -storetype PKCS12 -storepass "$KULCS_JELSZO" 2>&1 | grep -iE "rubicon|error|exception|password" | sed 's/[A-F0-9:]\{40,\}//' || true
           SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           for f in editor_settings-4.tres editor_settings-4.7.tres; do
