@@ -1,7 +1,7 @@
 extends Control
 ## RUBICON – menük, asztal, ülések, animációk, online szoba.
 
-const VERZIO := "1.0.0"
+var VERZIO: String = str(ProjectSettings.get_setting("application/config/version", "1.0.0"))  # a kiadáskor a címkéből (vX.Y.Z) íródik be
 const GEP_NEVEK := ["Cicero", "Cato", "Brutus", "Cassius", "Crassus", "Lepidus", "Curio", "Bibulus", "Varro", "Hortensius"]
 const CSET_DB := 8
 
