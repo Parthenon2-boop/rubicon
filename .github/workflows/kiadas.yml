@@ -1,0 +1,144 @@
+name: Rubicon kiadás
+
+# Mit csinál?
+#   Godot 4.7.2-vel elkészíti a Windows .exe-t, a macOS .app-ot és a böngészős változatot, majd GitHub-kiadásként
+#   (Release) közzéteszi őket. A ParthLauncher innen tölti le és frissíti a játékot; a böngészős csomag
+#   (rubicon-web.zip) a honlapra (birodalom tároló, docs/jatek/rubicon/) kerül.
+#
+# Mikor fut?
+#   1) "v" kezdetű címkére:   git tag v1.2 && git push origin v1.2
+#   2) kézzel: Actions → „Rubicon kiadás” → Run workflow
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      verzio:
+        description: "A kiadás verziója (pl. v1.2)"
+        required: true
+        default: "v1.0"
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  kiadas:
+    runs-on: ubuntu-latest
+    env:
+      VAN_KULCS: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
+    steps:
+      - name: Kód letöltése
+        uses: actions/checkout@v4
+
+      - name: Godot és az export sablonok telepítése
+        run: |
+          set -e
+          BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          wget -q "$BASE/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -O godot.zip
+          wget -q "$BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -O templates.tpz
+          unzip -q godot.zip
+          chmod +x Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          sudo mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          unzip -q templates.tpz
+          mv templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+          godot --version
+
+      - name: Erőforrások előkészítése (import)
+        run: |
+          godot --headless --path . --import || true
+          godot --headless --path . --import || true
+
+      - name: Szabályteszt
+        run: godot --headless --path . -s res://tests/teszt.gd
+
+      - name: Füstpróba (a játék elindul, a szkriptek hibátlanul betöltődnek)
+        run: |
+          timeout 60 godot --headless --path . --quit-after 600 2>&1 | tee futas.txt || true
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script|Compile Error" futas.txt; then exit 1; fi
+
+      - name: Exportálás Windowsra (a .pck az .exe-be ágyazva)
+        run: |
+          mkdir -p build/windows
+          touch build/.gdignore   # a Godot ne importálja a kész fájlokat (különben .import fájlok kerülnek a csomagokba)
+          godot --headless --path . --export-release "Windows Desktop" "$PWD/build/windows/Rubicon.exe"
+          test -s build/windows/Rubicon.exe
+
+      - name: Exportálás macOS-re
+        run: |
+          mkdir -p build/macos
+          godot --headless --path . --export-release "macOS" "$PWD/build/macos/rubicon-macos.zip"
+          test -s build/macos/rubicon-macos.zip
+
+      - name: Exportálás a böngészőbe
+        run: |
+          mkdir -p build/web
+          godot --headless --path . --export-release "Web" "$PWD/build/web/index.html"
+          test -s build/web/index.pck
+
+      - name: Java 17 (Android-exporthoz)
+        if: ${{ env.VAN_KULCS == 'true' }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Exportálás Androidra (APK)
+        # A kulcs (ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASS) a tároló titkai között van; ugyanaz a kulcs
+        # kell minden kiadáshoz, különben a telefon nem engedi frissíteni a már telepített játékot.
+        if: ${{ env.VAN_KULCS == 'true' }}
+        env:
+          KULCS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KULCS_JELSZO: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          set -e
+          echo "$KULCS" | base64 -d > "$RUNNER_TEMP/rubicon.p12"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/rubicon.p12"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="rubicon"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KULCS_JELSZO"
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          for f in editor_settings-4.tres editor_settings-4.7.tres; do
+            mkdir -p ~/.config/godot
+            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$SDK" "$JAVA_HOME" > ~/.config/godot/$f
+          done
+          # verziószám a címkéből (v1.4.4 -> 1.4.4, kód 10404)
+          V="${GITHUB_REF_NAME#v}"
+          IFS=. read -r A B C <<< "$V"
+          KOD=$(( ${A:-1}*10000 + ${B:-0}*100 + ${C:-0} ))
+          sed -i "s/^version\/code=.*/version\/code=$KOD/; s/^version\/name=.*/version\/name=\"$V\"/" export_presets.cfg
+          mkdir -p build/android
+          godot --headless --path . --export-release "Android" "$PWD/build/android/Rubicon.apk" 2>&1 | tee android.txt
+          test -s build/android/Rubicon.apk
+          cp build/android/Rubicon.apk rubicon-android.apk
+
+      - name: Csomagolás
+        run: |
+          cd build/windows && zip -r ../../rubicon-windows.zip . && cd ../..
+          cd build/web && zip -r ../../rubicon-web.zip . && cd ../..
+          cp build/macos/rubicon-macos.zip .
+          ls -la *.zip
+
+      - name: Kiadás közzététele
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.verzio || github.ref_name }}
+          name: Rubicon ${{ github.event.inputs.verzio || github.ref_name }}
+          make_latest: true
+          body: |
+            Rubicon – rejtett szerepes politikai játék 5–10 főnek (Godot 4).
+            A legegyszerűbb a ParthLauncherből játszani: az letölti és frissíti, és az online játékhoz a fiókot is átadja.
+
+            - **rubicon-windows.zip** – Windows (telepítés nélkül)
+            - **rubicon-macos.zip** – macOS (Intel és Apple Silicon)
+            - **rubicon-web.zip** – a böngészős változat (a honlapra)
+            - **rubicon-android.apk** – Android (telepítés: engedélyezd az ismeretlen forrásból való telepítést)
+          fail_on_unmatched_files: false
+          files: |
+            rubicon-windows.zip
+            rubicon-macos.zip
+            rubicon-web.zip
+            rubicon-android.apk

@@ -1,0 +1,6 @@
+.godot/
+build/
+*.zip
+*.tmp
+art_forras/*.png
+art_forras/
