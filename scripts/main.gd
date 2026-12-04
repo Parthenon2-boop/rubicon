@@ -96,8 +96,8 @@ func _tema() -> Theme:
 		t.set_font("font", o, Rajz.cim_betu)
 		t.set_font_size("font_size", o, 17)
 	t.set_stylebox("panel", "PanelContainer", _stilus(Rajz.PANEL, Color("b08a3e"), 12))
-	t.set_stylebox("normal", "LineEdit", _stilus(Color("fffaf0"), Color("b08a3e")))
-	t.set_stylebox("focus", "LineEdit", _stilus(Color("fffaf0"), Color("8e2a22")))
+	t.set_stylebox("normal", "LineEdit", _stilus(Color("efe3c8"), Color("b08a3e")))
+	t.set_stylebox("focus", "LineEdit", _stilus(Color("efe3c8"), Color("8e2a22")))
 	t.set_color("font_color", "LineEdit", Rajz.TINTA_V)
 	t.set_color("font_placeholder_color", "LineEdit", Color(0.4, 0.33, 0.26, 0.6))
 	t.set_color("font_color", "Label", Rajz.TINTA_V)
@@ -112,7 +112,7 @@ func _tema() -> Theme:
 	t.set_font_size("normal_font_size", "RichTextLabel", 17)
 	t.set_font_size("bold_font_size", "RichTextLabel", 16)
 	t.set_font_size("italics_font_size", "RichTextLabel", 17)
-	t.set_stylebox("panel", "PopupMenu", _stilus(Color("f6efe2"), Color("b08a3e")))
+	t.set_stylebox("panel", "PopupMenu", _stilus(Color("dccdb0"), Color("b08a3e")))
 	t.set_color("font_color", "PopupMenu", Rajz.TINTA_V)
 	t.set_color("font_hover_color", "PopupMenu", Rajz.CIM)
 	t.set_stylebox("hover", "PopupMenu", _stilus(Color("ead9b8"), Color("ead9b8"), 4, 0))
@@ -132,12 +132,12 @@ func _uj_kepernyo(hatter := true) -> Control:
 		h.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		h.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		h.texture = Rajz.kep("hatter")
-		h.modulate = Color(1.05, 1.0, 0.96)
+		h.modulate = Color(0.72, 0.66, 0.6)
 		_kepernyo.add_child(h)
 		if h.texture == null:
 			var cr := ColorRect.new()
 			cr.set_anchors_preset(Control.PRESET_FULL_RECT)
-			cr.color = Color("e9dfcc")
+			cr.color = Color("6b5a44")
 			_kepernyo.add_child(cr)
 	return _kepernyo
 
@@ -782,7 +782,7 @@ func _asztal() -> void:
 	var k := _uj_kepernyo()
 	var hatter := k.get_child(0) as TextureRect
 	if hatter:
-		hatter.modulate = Color(0.95, 0.9, 0.86)
+		hatter.modulate = Color(0.6, 0.54, 0.5)
 	# szenátorok
 	_hely_nodek = []
 	var n: int = a["jatekosok"].size()
@@ -1549,7 +1549,7 @@ func _atadas(i: int) -> void:
 	nezo = -1
 	_frissit()
 	_fedo = ColorRect.new()
-	(_fedo as ColorRect).color = Color("e3d6bd")
+	(_fedo as ColorRect).color = Color("4a3a2a")
 	_fedo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_fedo)
 	var v := _panel(_fedo, 520)

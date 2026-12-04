@@ -18,7 +18,7 @@ const CIM := Color("7a1f1a")
 const O_SOT := Color("2f5f9a")
 const C_SOT := Color("b3352a")
 const C_ARANY := Color("9a6a10")
-const PANEL := Color(0.96, 0.92, 0.85, 0.94)
+const PANEL := Color(0.82, 0.74, 0.6, 0.95)
 
 static var _tar := {}
 static var cim_betu: Font = null

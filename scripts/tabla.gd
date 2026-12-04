@@ -33,7 +33,7 @@ func mezo_hely(lap: int, db: int) -> Vector2:
 func _sor(y: float, cim: String, szin: Color, db: int, mezok: int, lap: int) -> void:
 	var hatter := Rect2(4, y - 8, size.x - 8, LAP.y + 16)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(szin.lightened(0.72), 0.9)
+	sb.bg_color = Color(szin.lightened(0.5).lerp(Color("c9b48e"), 0.45), 0.93)
 	sb.border_color = Color(szin, 0.8)
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(10)
@@ -48,7 +48,7 @@ func _sor(y: float, cim: String, szin: Color, db: int, mezok: int, lap: int) -> 
 		if i < db:
 			_lap(r, lap)
 			continue
-		draw_rect(r, Color(1, 1, 1, 0.4))
+		draw_rect(r, Color(1, 0.96, 0.88, 0.32))
 		draw_rect(r, Color(szin, 0.6), false, 2.0)
 		if lap == Szabaly.NEP:
 			if i < tabla.size() and str(tabla[i]) != "":

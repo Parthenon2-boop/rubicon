@@ -61,7 +61,7 @@ func _draw() -> void:
 	if kijelolheto:
 		keret = Color("ffe08a") if _folotte else Color(1, 0.88, 0.55, 0.55 + 0.35 * sin(_t * 4.0))
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.96, 0.92, 0.85, 0.95)
+	sb.bg_color = Color(0.82, 0.74, 0.6, 0.96)
 	sb.border_color = keret
 	sb.set_border_width_all(3 if (princeps or konzul or kijelolheto) else 2)
 	sb.set_corner_radius_all(9)
@@ -71,7 +71,7 @@ func _draw() -> void:
 		sb.shadow_color = Color(1, 0.8, 0.3, 0.35 + 0.25 * sin(_t * 4.0))
 		sb.shadow_size = 12
 	if kijelolheto and _folotte:
-		sb.bg_color = Color(1.0, 0.95, 0.8, 1.0)
+		sb.bg_color = Color(0.92, 0.84, 0.66, 1.0)
 	draw_style_box(sb, r)
 	var kep_r := Rect2(7, 7, size.x - 14, 104)
 	var t := Rajz.kep("portre/%d" % (index % 10))
