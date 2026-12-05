@@ -24,12 +24,13 @@ a caesariánusok, és egyikük maga Caesar.
 | `scripts/szabaly.gd` | a teljes szabály és a gépi játékos (felület nélkül) |
 | `scripts/main.gd` | menük, asztal, animációk, egy gépen több ember, online szoba |
 | `scripts/halo.gd` | online: Supabase Realtime broadcast; aláírt gazdaüzenetek, a titkok RSA + AES-CBC + HMAC védelemmel |
-| `tests/` | `teszt.gd` szabályteszt, `biztonsag.gd` online kulcsok és mentés, `egyensuly.gd` gépi meccsek, `jelzo.gd` helyi próbaszerver |
+| `tests/` | `teszt.gd` szabályteszt, `biztonsag.gd` online kulcsok és mentés, `felulet.gd` vissza gomb és újranyitás, `egyensuly.gd` gépi meccsek, `jelzo.gd` helyi próbaszerver |
 
 ```
 godot --headless --path . -s res://tests/teszt.gd
 godot --headless --path . -s res://tests/egyensuly.gd
 godot --headless --path . -s res://tests/biztonsag.gd
+godot --headless --path . -s res://tests/felulet.gd
 godot --path . -- --proba-helyi
 godot --path . -- --kep=asztal.png --asztal --lepes=60 --n=8
 ```

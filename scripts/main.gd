@@ -28,7 +28,7 @@ var _fedo_gomb: Button = null
 var _utolso_szav := {}         # a legutóbbi (felfedett) szavazás, a következő ülésig látszik
 var _bemondas := {}            # a legutóbbi bemondás (a helyek alatt)
 var _lat := {"sen": 0, "nep": 0, "zav": 0}   # amit a tábla éppen mutat (az animációkhoz)
-var _vissza_fv := Callable()   # a „vissza” gomb (Android) célja a menükben; üres: főmenü → kilépés
+var _vissza_fv := Callable()   # a „vissza” gomb (Android) célja a menükben; üres: a főmenüben kilépés
 var _szunet: Control = null
 var _gen := 0                  # nő, ha az asztal megszűnik vagy újraépül: a félbemaradt animációk ebből látják
 
