@@ -1,9 +1,11 @@
 extends Node
 ## Beállítások, statisztika és mentés (user://).
+## Az írás atomi: előbb .tmp-be, aztán átnevezés; az előző változat .bak-ként megmarad, és ha a fő
+## fájl sérült (pl. áramszünet írás közben), onnan töltünk vissza.
 
 var mappa := "user://"
 var beall := {"nev": "", "nyelv": "", "zene": 0.45, "hang": 0.8, "teljes": false,
-	"azon": "", "tempo": 1.0, "segit": true}
+	"azon": "", "tempo": 1.0, "segit": true, "szoveg": 1.0}
 var stat := {}
 const STAT_ALAP := {"jatszott": 0, "nyert": 0, "o": 0, "o_nyert": 0, "c": 0, "c_nyert": 0,
 	"caesar": 0, "rubicon": 0, "idus": 0, "ido": 0.0}
@@ -18,6 +20,8 @@ func betolt() -> void:
 	for k in beall:
 		if b.has(k) and (typeof(b[k]) == typeof(beall[k]) or (typeof(beall[k]) != TYPE_STRING and typeof(b[k]) == TYPE_FLOAT)):
 			beall[k] = type_convert(b[k], typeof(beall[k]))
+	if not float(beall["szoveg"]) in [1.0, 1.25, 1.5]:
+		beall["szoveg"] = 1.0
 	if beall["nyelv"] == "":
 		var n := OS.get_locale_language()
 		beall["nyelv"] = n if n in Nyelv.NYELVEK else "en"
@@ -28,7 +32,7 @@ func betolt() -> void:
 	stat = STAT_ALAP.duplicate()
 	var s := _olvas("statisztika.json")
 	for k in stat:
-		if s.has(k):
+		if s.has(k) and (s[k] is float or s[k] is int):
 			stat[k] = float(s[k])
 
 
@@ -43,18 +47,29 @@ func nev() -> String:
 	return Nyelv.t("jatekos")
 
 
-func _olvas(f: String) -> Dictionary:
+## a fájl, vagy ha az hiányzik/sérült (vagy az ellenőrzésen elbukik), a .bak; ha egyik sem jó: üres szótár
+func _olvas(f: String, ep := Callable()) -> Dictionary:
 	var p := mappa + f
-	if not FileAccess.file_exists(p):
-		return {}
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
-	return d if d is Dictionary else {}
+	for x in [p, p + ".bak"]:
+		if FileAccess.file_exists(x):
+			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(x))
+			if d is Dictionary and (not ep.is_valid() or ep.call(d)):
+				return d
+	return {}
 
 
 func _ir(f: String, d: Dictionary) -> void:
-	var fa := FileAccess.open(mappa + f, FileAccess.WRITE)
-	if fa:
-		fa.store_string(JSON.stringify(d))
+	var p := mappa + f
+	var fa := FileAccess.open(p + ".tmp", FileAccess.WRITE)
+	if fa == null:
+		return
+	fa.store_string(JSON.stringify(d))
+	fa.close()
+	if FileAccess.file_exists(p):
+		if FileAccess.file_exists(p + ".bak"):
+			DirAccess.remove_absolute(p + ".bak")
+		DirAccess.rename_absolute(p, p + ".bak")
+	DirAccess.rename_absolute(p + ".tmp", p)
 
 
 func ment_beall() -> void:
@@ -94,13 +109,36 @@ func ment_jatek(mentes: Dictionary) -> void:
 	_ir("mentes.json", mentes)
 
 
+## a mentett (befejezetlen) játszma, ha ép: a hiányzó vagy rossz típusú részek miatt ne omoljon össze
 func mentett_jatek() -> Dictionary:
-	var d := _olvas("mentes.json")
-	if not d.has("a") or str(d["a"].get("nyertes", "x")) != "":
-		return {}
-	return d
+	return _olvas("mentes.json", mentes_ep)
+
+
+const MENTES_KULCSOK := {"jatekosok": TYPE_ARRAY, "naplo": TYPE_ARRAY, "pakli": TYPE_ARRAY, "dobott": TYPE_ARRAY,
+	"bemond": TYPE_DICTIONARY, "szavazat": TYPE_DICTIONARY, "fazis": TYPE_STRING, "nyertes": TYPE_STRING}
+
+
+static func mentes_ep(d: Dictionary) -> bool:
+	if not d.get("a") is Dictionary or not d.get("helyek") is Array:
+		return false
+	var a: Dictionary = d["a"]
+	for k in MENTES_KULCSOK:
+		if typeof(a.get(k)) != MENTES_KULCSOK[k]:
+			return false
+	if a["nyertes"] != "" or a["jatekosok"].is_empty() or a["jatekosok"].size() != d["helyek"].size():
+		return false
+	for j in a["jatekosok"]:
+		if not j is Dictionary or not j.get("kez") is Array or not j.get("tud") is Dictionary:
+			return false
+	for h in d["helyek"]:
+		if not h is Dictionary or not h.get("tipus") is String or not h.has("nev"):
+			return false
+	if d.has("online") and not d["online"] is Dictionary:
+		return false
+	return true
 
 
 func torol_mentes() -> void:
-	if FileAccess.file_exists(mappa + "mentes.json"):
-		DirAccess.remove_absolute(mappa + "mentes.json")
+	for x in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(mappa + "mentes.json" + x):
+			DirAccess.remove_absolute(mappa + "mentes.json" + x)

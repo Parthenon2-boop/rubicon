@@ -132,5 +132,37 @@ func _initialize() -> void:
 		ell(Szabaly.lep(a, k, {"t": "veto"}) == "", "vétó kérhető")
 		ell(Szabaly.lep(a, e, {"t": "veto_valasz", "igen": true}) == "", "vétó elfogadva")
 		ell(int(a["zavargas"]) == 1 and str(a["fazis"]) == "jelol", "vétó után zavargás és új ülés")
+	# a titkos történet (a vége képernyő „Mi történt valójában?” listája): teljes gépi meccsek
+	for mag in 30:
+		a = _uj(5 + mag % 6, 100 + mag)
+		var lepes := 0
+		while a["nyertes"] == "" and lepes < 3000:
+			for x in Szabaly.varunk(a):
+				Szabaly.lep(a, x, Szabaly.gep_lepes(a, x))
+			lepes += 1
+		var tort: Array = a["tortenet"]
+		var torvenyek := 0
+		for t in tort:
+			match str(t["t"]):
+				"ules":
+					var huzott: Array = t["huzott"]
+					ell(huzott.size() == 3, "ülés: 3 húzott lap")
+					if int(t["dobott"]) >= 0:
+						var maradt := huzott.duplicate()
+						maradt.erase(int(t["dobott"]))
+						ell(maradt == t["kapott"], "a konzul a maradék kettőt kapta")
+						if int(t["torveny"]) >= 0:
+							ell(int(t["torveny"]) in t["kapott"], "az elfogadott lap a konzulé volt")
+							ell(int(t["eb"]) >= 0 or a["nyertes"] != "", "a bemondás feljegyezve")
+					if int(t["torveny"]) >= 0:
+						torvenyek += 1
+					ell(not (bool(t["veto"]) and int(t["torveny"]) >= 0), "vétónál nincs törvény")
+				"kaosz":
+					torvenyek += 1
+				"vizsgal":
+					ell(str(t["valos"]) == str(a["jatekosok"][int(t["cel"])]["part"]), "a vizsgálat igazsága")
+		ell(torvenyek == int(a["sen"]) + int(a["nep"]), "minden törvény szerepel a történetben (%d)" % mag)
+		ell(not tort.is_empty(), "van történet")
+	ell(Szabaly.normalizal({"jatekosok": [], "bemond": {}}).get("tortenet") is Array, "régi mentés: üres történet")
 	print("hibák: ", hibak)
 	quit(1 if hibak > 0 else 0)

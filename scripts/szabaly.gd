@@ -65,7 +65,7 @@ static func uj(jatekosok: Array, mag: int) -> Dictionary:
 		"fazis": "jelol", "elnok": 0, "sor": 0, "interrex": -1, "konzul": -1,
 		"elozo_elnok": -1, "elozo_konzul": -1, "szavazat": {}, "bemond": {}, "veto_kerve": false,
 		"kepesseg": "", "torveny": -1, "nem_caesar": [], "vizsgalt": [], "pakli": [], "dobott": [],
-		"nyertes": "", "ok": "", "naplo": [], "lepes": 0, "ido": 0.0, "gyanu": [], "jatekosok": []}
+		"nyertes": "", "ok": "", "naplo": [], "lepes": 0, "ido": 0.0, "gyanu": [], "jatekosok": [], "tortenet": []}
 	var szerepek: Array = []
 	for x in OPTIMATAK[n]:
 		szerepek.append("o")
@@ -112,6 +112,22 @@ static func _naplo(a: Dictionary, e: Dictionary) -> void:
 	a["naplo"].append(e)
 
 
+## A titkos történet (mi történt valójában): ülésenként a húzott, eldobott, átadott és elfogadott
+## lapok, a bemondások, a vizsgálatok és jóslatok igazsága. A gazda gyűjti; csak a játék végén
+## kerül nyilvánosságra (a vége képernyő „Mi történt valójában?” listája).
+static func _tortenet(a: Dictionary, e: Dictionary) -> void:
+	e["kor"] = int(a["kor"])
+	a["tortenet"].append(e)
+
+
+static func _utolso_ules(a: Dictionary) -> Dictionary:
+	var t: Array = a["tortenet"]
+	for k in range(t.size() - 1, -1, -1):
+		if str(t[k].get("t", "")) == "ules":
+			return t[k]
+	return {}
+
+
 ## JSON után (mentés, online) a számok lebegőpontosak lesznek: visszaalakítjuk egésszé.
 static func normalizal(a: Dictionary) -> Dictionary:
 	for k in ["rng", "sen", "nep", "zavargas", "kor", "elnok", "sor", "interrex", "konzul", "elozo_elnok",
@@ -126,6 +142,8 @@ static func normalizal(a: Dictionary) -> Dictionary:
 	for k in a["bemond"]:
 		a["bemond"][k] = int(a["bemond"][k])
 	a["gyanu"] = Array(a.get("gyanu", [])).map(func(x): return float(x))
+	if not a.get("tortenet") is Array:
+		a["tortenet"] = []
 	return a
 
 
@@ -219,6 +237,10 @@ static func lep(a: Dictionary, i: int, m: Dictionary) -> String:
 			j["atadott"] = kz["kez"].count(SEN)
 			j["kez"] = []
 			a["fazis"] = "konzul_lap"
+			var u := _utolso_ules(a)
+			if not u.is_empty():
+				u["dobott"] = int(a["dobott"][-1])
+				u["kapott"] = kz["kez"].duplicate()
 			_naplo(a, {"t": "eldob", "ki": i})
 		"elfogad":
 			if fazis != "konzul_lap":
@@ -231,6 +253,7 @@ static func lep(a: Dictionary, i: int, m: Dictionary) -> String:
 			for x in j["kez"]:
 				a["dobott"].append(x)
 			j["kez"] = []
+			_utolso_ules(a)["torveny"] = lap
 			_torveny(a, lap, false)
 		"veto":
 			if fazis != "konzul_lap" or not veto_lehet(a):
@@ -244,6 +267,7 @@ static func lep(a: Dictionary, i: int, m: Dictionary) -> String:
 			var igen := bool(m.get("igen", false))
 			_naplo(a, {"t": "veto_valasz", "ki": i, "igen": igen})
 			if igen:
+				_utolso_ules(a)["veto"] = true
 				var kz: Dictionary = a["jatekosok"][int(a["konzul"])]
 				for x in kz["kez"]:
 					a["dobott"].append(x)
@@ -278,6 +302,7 @@ static func lep(a: Dictionary, i: int, m: Dictionary) -> String:
 			var part := "c" if str(m.get("part", "o")) == "c" else "o"
 			var cel := int(a.get("vizsgal_cel", -1))
 			_naplo(a, {"t": "vizsgal_bemond", "ki": i, "cel": cel, "part": part})
+			_tortenet(a, {"t": "vizsgal", "ki": i, "cel": cel, "valos": str(a["jatekosok"][cel]["part"]), "mondta": part})
 			_gyanu_vizsgalat(a, i, cel, part)
 			_kov_kor(a)
 		"interrex":
@@ -295,6 +320,7 @@ static func lep(a: Dictionary, i: int, m: Dictionary) -> String:
 			var p: Array = a["pakli"]
 			j["joslat"] = p.slice(maxi(p.size() - 3, 0)).duplicate()
 			j["joslat"].reverse()   # a pakli teteje a tömb vége: az első elem a legfelső lap
+			_tortenet(a, {"t": "joslat", "ki": i, "lapok": j["joslat"].duplicate()})
 			_naplo(a, {"t": "joslat", "ki": i})
 			_kov_kor(a)
 		"proskripcio":
@@ -348,6 +374,8 @@ static func _szavazas_vege(a: Dictionary) -> void:
 	for x in 3:
 		e["kez"].append(a["pakli"].pop_back())
 	e["latott"] = e["kez"].count(SEN)
+	_tortenet(a, {"t": "ules", "elnok": int(a["elnok"]), "konzul": int(a["konzul"]), "huzott": e["kez"].duplicate(),
+		"dobott": -1, "kapott": [], "torveny": -1, "veto": false, "eb": -1, "kb": -1})
 	a["veto_kerve"] = false
 	a["fazis"] = "elnok_lap"
 
@@ -359,6 +387,7 @@ static func _zavargas(a: Dictionary) -> void:
 	if int(a["zavargas"]) >= 3:
 		_pakli_ellenoriz(a)
 		var lap := int(a["pakli"].pop_back())
+		_tortenet(a, {"t": "kaosz", "torveny": lap})
 		a["elozo_elnok"] = -1     # a káosz után bárki jelölhető
 		a["elozo_konzul"] = -1
 		_torveny(a, lap, true)
@@ -401,6 +430,10 @@ static func _bemondas_vege(a: Dictionary) -> void:
 	var k := int(a["konzul"])
 	_naplo(a, {"t": "bemondas", "elnok": e, "konzul": k, "e": int(a["bemond"][str(e)]),
 		"k": int(a["bemond"][str(k)]), "lap": int(a["torveny"])})
+	var u := _utolso_ules(a)
+	if not u.is_empty():
+		u["eb"] = int(a["bemond"][str(e)])
+		u["kb"] = int(a["bemond"][str(k)])
 	_gyanu_torveny(a, e, k, int(a["bemond"][str(e)]), int(a["bemond"][str(k)]), int(a["torveny"]))
 	var h := ""
 	if int(a["torveny"]) == NEP:
